@@ -9,5 +9,8 @@ export const useAnalysisStatusQuery = (checkId: string | null) => {
     queryFn: () => getAnalysisStatus(checkId as string),
     enabled: Boolean(checkId),
     retry: (failureCount, error) => shouldRetryStatusQuery(failureCount, error),
+    refetchInterval: 2000, // Опрос каждые 2 секунды
+    staleTime: 0, // Данные считаются устаревшими сразу
+    cacheTime: 0, // Не кэшировать
   })
 }

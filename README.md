@@ -814,3 +814,30 @@ npm run dev
 3. Масштабируемую архитектуру без дорогой инфраструктуры.
 4. Улучшаемое качество ответов за счет `CorrectionCase` без локального обучения модели.
 
+
+---
+
+## 22. Исправленные проблемы (список изменений)
+
+В процессе проверки и доработки кода были устранены следующие проблемы:
+
+### Backend
+
+1. **Отсутствовали парсеры документов** — созданы `DocxParser` и `PdfParser` в `backend/app/infrastructure/parsers/document_parser.py`
+2. **Пайплайн не мог прочитать загруженный документ** — обновлён `DeterministicAnalysisPipeline.parse()` для приёма `content` и `format`
+3. **Use case не передавал контент в пайплайн** — добавлены `document_repository` и `document_storage` в `StartAnalysisUseCase`
+4. **Отсутствовали методы `load()` и `get_format()` в `DocumentStorage`** — добавлены в порт и реализованы в `LocalDocumentStorage`
+5. **Не синхронизированы зависимости** — добавлены `python-docx` и `pdfplumber` в `requirements.txt` и `pyproject.toml`
+
+### Frontend
+
+1. **Несоответствие контрактов API** — обновлены Zod-схемы в `contracts/analysis.ts` и `contracts/report.ts`
+2. **`teacher_comment` был обязательным** — сделан опциональным в `contracts/feedback.ts`
+3. **`final_semester` не имел максимума** — добавлено ограничение `.max(12)`
+4. **Поле `check_id` отсутствовало в статусе анализа** — добавлено в `analysisStatusResponseSchema`
+5. **Поля `determined_type` и `determined_semester` были опциональными** — сделаны обязательными
+6. **Пустой компонент `AnalysisStatusTimeline`** — реализован с пропсами
+
+### Инфраструктура
+
+1. **Отсутствовал `.env` для разработки** — создан на основе `.env.example`

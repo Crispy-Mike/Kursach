@@ -1,4 +1,4 @@
-﻿import { type FormEvent, useMemo, useState } from 'react'
+﻿    import { type FormEvent, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../../shared/api/error'
 import { useReportQuery } from '../../../shared/api/hooks/use-report-query'
@@ -11,7 +11,6 @@ const resolveCheckId = (params: URLSearchParams): string => {
 
 const formatError = (error: unknown): string => {
   if (error instanceof ApiClientError) {
-    // UX-only change: hide trace_id from users, show only user-friendly message
     return error.message
   }
 
@@ -19,8 +18,13 @@ const formatError = (error: unknown): string => {
 }
 
 const formatOverallStatus = (status: string): { text: string; tone: 'success' | 'warning' | 'error' } => {
-  // UX-only change: user-friendly status formatting
   switch (status) {
+    case 'compliant':
+      return { text: 'Проверка завершена', tone: 'success' }
+    case 'partially_compliant':
+      return { text: 'Есть нарушения', tone: 'warning' }
+    case 'non-compliant':
+      return { text: 'Критические нарушения', tone: 'error' }
     case 'REPORT_READY':
       return { text: 'Проверка завершена', tone: 'success' }
     case 'ANALYZING':
@@ -82,23 +86,29 @@ export const ReportViewOverview = () => {
     return reportQuery.data ? formatOverallStatus(reportQuery.data.overall_status) : null
   }, [reportQuery.data?.overall_status])
 
+  const appliedRules = reportQuery.data?.applied_rules ?? []
+  const violations = reportQuery.data?.violations ?? []
+  const recommendations = reportQuery.data?.recommendations ?? []
+
   return (
-    <PageCard title="Отчёт" description="">
-      <form className="report-check-id-form" onSubmit={submitCheckId}>
-        <label htmlFor="report-check-id">ID проверки</label>
-        <div className="report-check-id-form__controls">
-          <input
-            id="report-check-id"
-            type="text"
-            value={checkIdInput}
-            onChange={(event) => setCheckIdInput(event.target.value)}
-            placeholder="Введите ID проверки"
-            autoComplete="off"
-          />
-          <button type="submit" disabled={reportQuery.isFetching}>
-            {reportQuery.isFetching ? 'Загрузка...' : 'Показать отчёт'}
-          </button>
-        </div>
+    <PageCard title="Отчёт о проверке" description="">
+      <form className="report-form" onSubmit={submitCheckId}>
+        {!activeCheckId ? (
+          <>
+            <label htmlFor="report-check-id">ID проверки</label>
+            <input
+              id="report-check-id"
+              type="text"
+              value={checkIdInput}
+              onChange={(event) => setCheckIdInput(event.target.value)}
+              placeholder="Введите ID проверки"
+              autoComplete="off"
+            />
+            <button type="submit" disabled={reportQuery.isLoading}>
+              {reportQuery.isLoading ? 'Загрузка...' : 'Загрузить отчёт'}
+            </button>
+          </>
+        ) : null}
       </form>
 
       {!activeCheckId ? (
@@ -123,9 +133,7 @@ export const ReportViewOverview = () => {
 
       {reportQuery.data ? (
         <>
-          {/* UX-only change: improved report summary layout with better hierarchy */}
           <section className="report-summary" aria-label="Сводка отчёта">
-            {/* Overall status as dominant visual element */}
             <div className={`report-summary__status report-summary__status--${overallStatusInfo?.tone}`}>
               <span className="report-summary__status-icon">
                 {overallStatusInfo?.tone === 'success' ? '✓' : overallStatusInfo?.tone === 'error' ? '✕' : '!'}
@@ -136,7 +144,6 @@ export const ReportViewOverview = () => {
               </div>
             </div>
 
-            {/* Document metadata */}
             <div className="report-summary__grid">
               <div className="report-summary__field">
                 <label>Тип документа</label>
@@ -150,22 +157,21 @@ export const ReportViewOverview = () => {
               </div>
               <div className="report-summary__field">
                 <label>Применено правил</label>
-                <strong>{reportQuery.data.applied_rules.length}</strong>
+                <strong>{appliedRules.length}</strong>
               </div>
             </div>
 
-            {/* Issues summary */}
-            {reportQuery.data.violations.length > 0 || reportQuery.data.recommendations.length > 0 ? (
+            {violations.length > 0 || recommendations.length > 0 ? (
               <div className="report-summary__issues">
-                {reportQuery.data.violations.length > 0 ? (
+                {violations.length > 0 ? (
                   <div className="report-summary__issue-card report-summary__issue-card--violations">
-                    <strong>{reportQuery.data.violations.length}</strong>
+                    <strong>{violations.length}</strong>
                     <span>Нарушений найдено</span>
                   </div>
                 ) : null}
-                {reportQuery.data.recommendations.length > 0 ? (
+                {recommendations.length > 0 ? (
                   <div className="report-summary__issue-card report-summary__issue-card--recommendations">
-                    <strong>{reportQuery.data.recommendations.length}</strong>
+                    <strong>{recommendations.length}</strong>
                     <span>Рекомендаций</span>
                   </div>
                 ) : null}
@@ -178,7 +184,6 @@ export const ReportViewOverview = () => {
             )}
           </section>
 
-          {/* Next steps */}
           <section className="report-linked-flows" aria-label="Следующие шаги">
             <h3>Следующие шаги</h3>
             <div className="report-linked-flows__actions">

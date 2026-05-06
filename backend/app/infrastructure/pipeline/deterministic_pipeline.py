@@ -12,6 +12,7 @@ from app.application.ports.feedback_repository import FeedbackRepository
 from app.application.ports.rule_read_repository import RuleReadRepository
 from app.domain.entities.requirement import Requirement
 from app.domain.entities.violation import Violation
+from app.infrastructure.parsers.document_parser import get_parser_for_format
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,15 +22,17 @@ class DeterministicAnalysisPipeline(AnalysisPipeline):
     ai_assistant: AiAssistant | None = None
     similar_cases_limit: int = 5
 
-    def parse(self, *, document_id: str) -> ParsedDocument:
-        normalized_text = document_id.lower()
+    def parse(self, *, document_id: str, content: bytes, format: str = "docx") -> ParsedDocument:
+        parser = get_parser_for_format(format)
+        parsed = parser.parse(content=content, filename=document_id)
         return ParsedDocument(
             document_id=document_id,
-            raw_text=normalized_text,
+            raw_text=parsed.text,
             features={
                 "document_id": document_id,
-                "tokens": normalized_text.split("-"),
-                "length": len(document_id),
+                "tokens": parsed.text.split(),
+                "length": len(parsed.text),
+                "metadata": parsed.metadata,
             },
         )
 

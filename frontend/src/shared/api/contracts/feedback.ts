@@ -3,10 +3,10 @@
 export const submitFeedbackRequestSchema = z.object({
   check_id: z.string().min(1),
   final_type: z.string().min(1),
-  final_semester: z.number().int().positive(),
+  final_semester: z.number().int().min(1).max(12),
   confirmed_violations: z.array(z.string().min(1)),
   rejected_violations: z.array(z.string().min(1)),
-  teacher_comment: z.string(),
+  teacher_comment: z.string().optional(),
 })
 
 export const submitFeedbackResponseSchema = z

@@ -2,7 +2,10 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
 
 import pytest
 
@@ -16,6 +19,14 @@ from app.application.ports.analysis_repository import (
     AnalysisRepository,
     AnalysisStatusSnapshot,
     ReportSnapshot,
+)
+from app.application.ports.document_repository import (
+    DocumentRepository,
+    DocumentRecord,
+)
+from app.application.ports.document_storage import (
+    DocumentStorage,
+    StoredDocument,
 )
 from app.application.use_cases.start_analysis import StartAnalysisUseCase
 from app.core.errors import AppError
@@ -91,11 +102,68 @@ class _InMemoryAnalysisRepository(AnalysisRepository):
 
 
 @dataclass
+class _InMemoryDocumentStorage(DocumentStorage):
+    """In-memory document storage for testing."""
+    documents: dict[str, bytes] = field(default_factory=dict)
+    formats: dict[str, Literal["pdf", "docx"]] = field(default_factory=dict)
+
+    def persist(
+        self,
+        *,
+        document_id: str,
+        filename: str,
+        format: Literal["pdf", "docx"],
+        content: bytes,
+    ) -> StoredDocument:
+        self.documents[document_id] = content
+        self.formats[document_id] = format
+        storage_path = f"/tmp/{document_id}_{filename}"
+        return StoredDocument(
+            document_id=document_id,
+            filename=filename,
+            format=format,
+            status="UPLOADED",
+            storage_path=storage_path,
+            sha256="test-hash",
+            size_bytes=len(content),
+        )
+
+    def delete(self, *, storage_path: str) -> None:
+        pass
+
+    def load(self, *, storage_path: str) -> bytes:
+        doc_id = storage_path.split("/")[-1].split("_")[0]
+        if doc_id not in self.documents:
+            raise FileNotFoundError(f"Document not found: {storage_path}")
+        return self.documents[doc_id]
+
+    def get_format(self, *, storage_path: str) -> Literal["pdf", "docx"]:
+        doc_id = storage_path.split("/")[-1].split("_")[0]
+        if doc_id not in self.formats:
+            raise ValueError(f"Format not found: {storage_path}")
+        return self.formats[doc_id]
+
+
+@dataclass
+class _InMemoryDocumentRepository(DocumentRepository):
+    """In-memory document repository for testing."""
+    documents: dict[str, DocumentRecord] = field(default_factory=dict)
+
+    def save(self, *, document: DocumentRecord) -> None:
+        self.documents[document.document_id] = document
+
+    def get_by_id(self, *, document_id: str) -> DocumentRecord | None:
+        return self.documents.get(document_id)
+
+
+@dataclass
 class _StablePipeline(AnalysisPipeline):
     fail_on_semester: bool = False
 
-    def parse(self, *, document_id: str) -> ParsedDocument:
-        return ParsedDocument(document_id=document_id, raw_text="raw")
+    def parse(self, *, document_id: str, content: bytes, format: str = "docx") -> ParsedDocument:
+        _ = content
+        _ = format
+        return ParsedDocument(document_id=document_id, raw_text="raw", features={})
 
     def detect_document_type(self, *, parsed_document: ParsedDocument) -> str:
         _ = parsed_document
@@ -156,10 +224,36 @@ class _StablePipeline(AnalysisPipeline):
 def test_start_analysis_use_case_runs_full_pipeline() -> None:
     repository = _InMemoryAnalysisRepository()
     pipeline = _StablePipeline()
-    use_case = StartAnalysisUseCase(repository=repository, pipeline=pipeline)
+    storage = _InMemoryDocumentStorage()
+    doc_repo = _InMemoryDocumentRepository()
+
+    doc_id = "doc-1"
+    storage.persist(
+        document_id=doc_id,
+        filename="test.docx",
+        format="docx",
+        content=b"test document content",
+    )
+    doc_repo.documents[doc_id] = DocumentRecord(
+        document_id=doc_id,
+        filename="test.docx",
+        format="docx",
+        status="UPLOADED",
+        storage_path=f"/tmp/{doc_id}_test.docx",
+        sha256="hash",
+        size_bytes=19,
+        uploaded_at=datetime.now(timezone.utc),
+    )
+
+    use_case = StartAnalysisUseCase(
+        repository=repository,
+        pipeline=pipeline,
+        document_repository=doc_repo,
+        document_storage=storage,
+    )
 
     response = use_case.execute(
-        request=StartAnalysisRequestDTO(document_id="doc-1", requested_by="student")
+        request=StartAnalysisRequestDTO(document_id=doc_id, requested_by="student")
     )
 
     assert response.status is AnalysisStatus.ANALYZING
@@ -170,7 +264,7 @@ def test_start_analysis_use_case_runs_full_pipeline() -> None:
         error=None,
     )
 
-    use_case.run_pipeline(check_id=response.check_id, document_id="doc-1")
+    use_case.run_pipeline(check_id=response.check_id, document_id=doc_id)
 
     assert repository.status_updates == [
         AnalysisStatus.TYPE_DETERMINED,
@@ -197,7 +291,14 @@ def test_start_analysis_rejects_duplicate_active_check() -> None:
         active_checks_by_document={"doc-1": "check-1"}
     )
     pipeline = _StablePipeline()
-    use_case = StartAnalysisUseCase(repository=repository, pipeline=pipeline)
+    storage = _InMemoryDocumentStorage()
+    doc_repo = _InMemoryDocumentRepository()
+    use_case = StartAnalysisUseCase(
+        repository=repository,
+        pipeline=pipeline,
+        document_repository=doc_repo,
+        document_storage=storage,
+    )
 
     with pytest.raises(AppError) as exc_info:
         use_case.execute(
@@ -211,12 +312,38 @@ def test_start_analysis_rejects_duplicate_active_check() -> None:
 def test_start_analysis_marks_error_when_pipeline_fails() -> None:
     repository = _InMemoryAnalysisRepository()
     pipeline = _StablePipeline(fail_on_semester=True)
-    use_case = StartAnalysisUseCase(repository=repository, pipeline=pipeline)
+    storage = _InMemoryDocumentStorage()
+    doc_repo = _InMemoryDocumentRepository()
+
+    doc_id = "doc-1"
+    storage.persist(
+        document_id=doc_id,
+        filename="test.docx",
+        format="docx",
+        content=b"test document content",
+    )
+    doc_repo.documents[doc_id] = DocumentRecord(
+        document_id=doc_id,
+        filename="test.docx",
+        format="docx",
+        status="UPLOADED",
+        storage_path=f"/tmp/{doc_id}_test.docx",
+        sha256="hash",
+        size_bytes=19,
+        uploaded_at=datetime.now(timezone.utc),
+    )
+
+    use_case = StartAnalysisUseCase(
+        repository=repository,
+        pipeline=pipeline,
+        document_repository=doc_repo,
+        document_storage=storage,
+    )
 
     response = use_case.execute(
-        request=StartAnalysisRequestDTO(document_id="doc-1", requested_by="student")
+        request=StartAnalysisRequestDTO(document_id=doc_id, requested_by="student")
     )
-    use_case.run_pipeline(check_id=response.check_id, document_id="doc-1")
+    use_case.run_pipeline(check_id=response.check_id, document_id=doc_id)
 
     status = repository.get_status(check_id=response.check_id)
     assert status is not None

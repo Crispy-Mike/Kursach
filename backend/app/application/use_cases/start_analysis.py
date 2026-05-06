@@ -10,6 +10,8 @@ from app.application.dto.analysis import (
 )
 from app.application.ports.analysis_pipeline import AnalysisPipeline
 from app.application.ports.analysis_repository import AnalysisRepository, ReportSnapshot
+from app.application.ports.document_repository import DocumentRepository
+from app.application.ports.document_storage import DocumentStorage
 from app.core.errors import AppError
 from app.domain.value_objects.analysis_status import AnalysisStatus, progress_for_status
 
@@ -18,6 +20,8 @@ from app.domain.value_objects.analysis_status import AnalysisStatus, progress_fo
 class StartAnalysisUseCase:
     repository: AnalysisRepository
     pipeline: AnalysisPipeline
+    document_repository: DocumentRepository
+    document_storage: DocumentStorage
 
     def execute(self, *, request: StartAnalysisRequestDTO) -> StartAnalysisResponseDTO:
         active_check_id = self.repository.find_active_check_for_document(
@@ -47,7 +51,22 @@ class StartAnalysisUseCase:
 
     def run_pipeline(self, *, check_id: str, document_id: str) -> None:
         try:
-            parsed_document = self.pipeline.parse(document_id=document_id)
+            doc_record = self.document_repository.get_by_id(document_id=document_id)
+            if doc_record is None:
+                raise AppError(
+                    code="DOCUMENT_NOT_FOUND",
+                    message=f"Document {document_id} not found.",
+                    status_code=404,
+                )
+
+            content = self.document_storage.load(storage_path=doc_record.storage_path)
+            format = self.document_storage.get_format(storage_path=doc_record.storage_path)
+
+            parsed_document = self.pipeline.parse(
+                document_id=document_id,
+                content=content,
+                format=format,
+            )
 
             document_type = self.pipeline.detect_document_type(
                 parsed_document=parsed_document

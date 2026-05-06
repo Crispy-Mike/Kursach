@@ -11,7 +11,7 @@ export interface RuleTraceItem {
   evidence: string[]
 }
 
-const fallbackValue = 'n/a'
+const fallbackValue = '—'
 
 export const buildRulesTrace = (report: ReportResponse | undefined): RuleTraceItem[] => {
   if (!report) {

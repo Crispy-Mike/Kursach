@@ -22,7 +22,7 @@ export const HealthStatusBadge = () => {
     return (
       <div className="health-badge" aria-live="polite">
         <StatusDot tone="error" />
-        <span>Сервер недоступен</span>
+        <span>Neo4j недоступен</span>
         <button
           type="button"
           className="health-badge__retry"
@@ -40,7 +40,7 @@ export const HealthStatusBadge = () => {
     return (
       <div className="health-badge" aria-live="polite">
         <StatusDot tone="warning" />
-        <span>Сервер недоступен</span>
+        <span>Neo4j недоступен</span>
       </div>
     )
   }
@@ -48,7 +48,7 @@ export const HealthStatusBadge = () => {
   return (
     <div className="health-badge" aria-live="polite">
       <StatusDot tone="success" />
-      <span>Сервер в норме</span>
+      <span>Backend OK</span>
     </div>
   )
 }

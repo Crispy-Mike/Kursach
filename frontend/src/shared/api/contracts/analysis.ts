@@ -9,15 +9,16 @@ export const startAnalysisRequestSchema = z.object({
 export const startAnalysisResponseSchema = z
   .object({
     check_id: z.string().min(1),
-    status: z.literal('ANALYZING'),
+    status: z.string(),
   })
   .passthrough()
 
 export const analysisStatusResponseSchema = z
   .object({
+    check_id: z.string().min(1),
     status: pipelineStatusSchema,
-    progress: z.number().min(0).max(100).optional(),
-    error: z.string().min(1).optional(),
+    progress: z.number().min(0).max(100).nullable().optional(),
+    error: z.string().min(1).nullable().optional(),
   })
   .passthrough()
 

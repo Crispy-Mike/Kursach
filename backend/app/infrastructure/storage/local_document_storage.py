@@ -40,3 +40,19 @@ class LocalDocumentStorage(DocumentStorage):
         path = Path(storage_path)
         if path.exists():
             path.unlink()
+
+    def load(self, *, storage_path: str) -> bytes:
+        path = Path(storage_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Document not found: {storage_path}")
+        return path.read_bytes()
+
+    def get_format(self, *, storage_path: str) -> Literal["pdf", "docx"]:
+        path = Path(storage_path)
+        suffix = path.suffix.lower()
+        if suffix == ".docx":
+            return "docx"
+        elif suffix == ".pdf":
+            return "pdf"
+        else:
+            raise ValueError(f"Unknown format for path: {storage_path}")

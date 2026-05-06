@@ -20,7 +20,7 @@ class GetAnalysisStatusUseCase:
 
         return AnalysisStatusResponseDTO(
             check_id=snapshot.check_id,
-            status=snapshot.status,
+            status=snapshot.status.value if hasattr(snapshot.status, 'value') else str(snapshot.status),
             progress=snapshot.progress,
             error=snapshot.error,
         )

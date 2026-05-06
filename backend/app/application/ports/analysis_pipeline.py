@@ -22,7 +22,9 @@ class BuiltReport:
 
 
 class AnalysisPipeline(Protocol):
-    def parse(self, *, document_id: str) -> ParsedDocument: ...
+    def parse(
+        self, *, document_id: str, content: bytes, format: str = "docx"
+    ) -> ParsedDocument: ...
 
     def detect_document_type(self, *, parsed_document: ParsedDocument) -> str: ...
 

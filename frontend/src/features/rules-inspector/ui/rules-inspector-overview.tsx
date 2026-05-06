@@ -1,4 +1,4 @@
-﻿import { type FormEvent, useState } from 'react'
+﻿import { type FormEvent, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiClientError } from '../../../shared/api/error'
 import { useReportQuery } from '../../../shared/api/hooks/use-report-query'
@@ -33,6 +33,21 @@ export const RulesInspectorOverview = () => {
   const reportQuery = useReportQuery(activeCheckId)
   const tracedRules = buildRulesTrace(reportQuery.data)
   const unmappedViolations = getUnmappedViolationCodes(reportQuery.data)
+
+  // Map recommendations to rules by index
+  const recommendationsByRule = useMemo(() => {
+    if (!reportQuery.data?.applied_rules || !reportQuery.data.recommendations) {
+      return {}
+    }
+    const map: Record<string, string> = {}
+    reportQuery.data.applied_rules.forEach((rule, index) => {
+      const rec = reportQuery.data.recommendations![index]
+      if (rec) {
+        map[rule.code] = typeof rec === 'string' ? rec : rec.message
+      }
+    })
+    return map
+  }, [reportQuery.data?.applied_rules, reportQuery.data?.recommendations])
 
   const handleLoadRules = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -98,35 +113,65 @@ export const RulesInspectorOverview = () => {
       {reportQuery.data ? (
         <section className="rules-trace" aria-label="Состояние правил">
           <h2>Состояние правил</h2>
-          {tracedRules.length === 0 ? (
-            <StatePanel tone="empty" title="Правил не найдено" message="В отчёте нет правил для выбранного ID проверки." />
-          ) : (
-            <ul>
-              {tracedRules.map((rule) => (
-                <li key={rule.code} className={`rules-trace-item rules-trace-item--${rule.status}`}>
-                  <header>
-                    <strong>{rule.code}</strong>
-                    <span>{rule.status === 'violated' ? 'Есть нарушение' : 'Без нарушений'}</span>
-                  </header>
-                  <p>Название: {rule.title}</p>
-                  <p>Категория: {rule.category}</p>
-                  <p>Серьёзность: {rule.severity}</p>
-                  {rule.evidence.length > 0 ? (
-                    <div>
-                      <p>Найдены доказательства:</p>
+              {tracedRules.length === 0 ? (
+                <StatePanel tone="empty" title="Правил не найдено" message="В отчёте нет правил для выбранного ID проверки." />
+              ) : (
+                <>
+                  <div className="rules-trace-table-wrapper">
+                    <table className="rules-trace-table">
+                      <thead>
+                        <tr>
+                          <th>Правило</th>
+                          <th>Название</th>
+                          <th>Категория</th>
+                          <th>Серьёзность</th>
+                          <th>Статус</th>
+                          <th>Рекомендация</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tracedRules.map((rule) => (
+                          <tr key={rule.code} className={`rules-trace-table__row rules-trace-table__row--${rule.status}`}>
+                            <td>
+                              <strong className="rules-trace-table__code">{rule.code}</strong>
+                            </td>
+                            <td>{rule.title || <span className="text-muted">—</span>}</td>
+                            <td>{rule.category || <span className="text-muted">—</span>}</td>
+                            <td>{rule.severity || <span className="text-muted">—</span>}</td>
+                            <td>
+                              {rule.status === 'violated' ? (
+                                <span className="status-badge status-badge--error">Нарушение</span>
+                              ) : (
+                                <span className="status-badge status-badge--success">OK</span>
+                              )}
+                            </td>
+                            <td className="rules-trace-table__recommendation">
+                              {rule.evidence.length > 0 
+                                ? rule.evidence[0] 
+                                : <span className="text-muted">—</span>
+                              }
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Recommendations section */}
+                  {reportQuery.data?.recommendations && reportQuery.data.recommendations.length > 0 ? (
+                    <div className="rules-recommendations">
+                      <h3>Рекомендации</h3>
                       <ul>
-                        {rule.evidence.map((message) => (
-                          <li key={`${rule.code}-${message}`}>{message}</li>
+                        {reportQuery.data.recommendations.map((rec, index) => (
+                          <li key={index} className="rules-recommendations__item">
+                            {typeof rec === 'string' ? rec : rec.message}
+                          </li>
                         ))}
                       </ul>
                     </div>
-                  ) : (
-                    <p>Доказательств не найдено</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                  ) : null}
+                </>
+              )}
 
           {unmappedViolations.length > 0 ? (
             <div className="rules-warning">

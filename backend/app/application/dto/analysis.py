@@ -17,6 +17,6 @@ class StartAnalysisResponseDTO(BaseModel):
 
 class AnalysisStatusResponseDTO(BaseModel):
     check_id: str
-    status: AnalysisStatus
+    status: str
     progress: int = Field(..., ge=0, le=100)
     error: str | None = None

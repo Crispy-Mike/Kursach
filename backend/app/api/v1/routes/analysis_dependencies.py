@@ -125,8 +125,15 @@ def get_upload_document_use_case(
 def get_start_analysis_use_case(
     repository: AnalysisRepository = Depends(get_analysis_repository),
     pipeline: AnalysisPipeline = Depends(get_analysis_pipeline),
+    document_repository: DocumentRepository = Depends(get_document_repository),
+    document_storage: DocumentStorage = Depends(get_document_storage),
 ) -> StartAnalysisUseCase:
-    return StartAnalysisUseCase(repository=repository, pipeline=pipeline)
+    return StartAnalysisUseCase(
+        repository=repository,
+        pipeline=pipeline,
+        document_repository=document_repository,
+        document_storage=document_storage,
+    )
 
 
 def get_analysis_status_use_case(
@@ -137,8 +144,9 @@ def get_analysis_status_use_case(
 
 def get_report_use_case(
     repository: AnalysisRepository = Depends(get_analysis_repository),
+    client = Depends(get_neo4j_client),
 ) -> GetReportUseCase:
-    return GetReportUseCase(repository=repository)
+    return GetReportUseCase(repository=repository, client=client)
 
 
 def get_submit_feedback_use_case(

@@ -63,7 +63,7 @@ export const buildFeedbackPayload = (
     final_semester: semester,
     confirmed_violations: confirmedViolations,
     rejected_violations: rejectedViolations,
-    teacher_comment: draft.teacherComment,
+    teacher_comment: draft.teacherComment.trim() || undefined,
   })
 
   if (!parsedPayload.success) {
